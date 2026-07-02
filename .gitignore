@@ -4,6 +4,9 @@ build_new/
 cmake-build-*/
 compile_commands.json
 
+# Portable bundle
+dist/
+
 # Data
 data/*.osm.pbf
 data/*.osm

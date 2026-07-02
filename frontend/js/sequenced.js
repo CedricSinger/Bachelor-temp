@@ -147,6 +147,7 @@ async function calculateSequencedRoute(explore = false) {
     const seq     = resolved.map(r => r.tag).join(';');
     const dStart  = parseFloat(document.getElementById('seq-dstart').value)  || 2000;
     const dFactor = parseFloat(document.getElementById('seq-dfactor').value) || 2;
+    const mode    = document.getElementById('seq-mode').value;   // 'scratch' | 'incremental'
 
     const btn = document.getElementById(explore ? 'btn-sequenced-explore' : 'btn-sequenced');
     const btnLabel = btn.textContent;
@@ -158,7 +159,8 @@ async function calculateSequencedRoute(explore = false) {
     try {
         const url = `/sequenced?from=${start.lat},${start.lng}&to=${end.lat},${end.lng}`
                   + `&seq=${seq}&d_start=${dStart}&d_factor=${dFactor}`
-                  + (explore ? '&explore=1' : '');
+                  + (explore ? '&explore=1' : '')
+                  + (mode === 'incremental' ? '&incr=1' : '');
         const res  = await fetch(url);
         const data = await res.json();
 
@@ -215,7 +217,7 @@ async function calculateSequencedRoute(explore = false) {
 
         const ms = (data.query_time_ms != null) ? ` · ${Math.round(data.query_time_ms)} ms` : '';
         status.textContent =
-            `Distanz: ${data.total_distance_km} km · Runden: ${data.rounds_used}${ms}`;
+            `[${mode}] Distanz: ${data.total_distance_km} km · Runden: ${data.rounds_used}${ms}`;
 
         // Toggle-Zustand setzen; bei aktiver Anzeige Hinweis ergaenzen.
         setExploreButton(explore && !!seqExplorationData);

@@ -6,6 +6,7 @@
 #include <optional>
 #include <utility>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace routenplaner {
 
@@ -88,12 +89,14 @@ namespace routenplaner {
         // Sequenzierte Route mit iterativer Verdopplung (Knoten-Variante).
         // seq: Kategorien in Besuchsreihenfolge. d_start: Start-Schranke,
         // d_factor: Verdopplungsfaktor (>1).
+        // incremental=false: jede Verdopplungsrunde von vorn (Baseline).
+        // incremental=true:  Zustand + Frontier ueber Runden hinweg fortsetzen.
         SequencedRouteResult sequenced_route(
             uint64_t s, uint64_t t,
             const std::vector<Category>& seq,
             const GridIndex& grid,
             double d_start, double d_factor,
-            bool with_exploration = false) const;
+            bool with_exploration = false, bool incremental = false) const;
 
         // Koordinaten-Variante (snappt auf naechste Knoten).
         SequencedRouteResult sequenced_route(
@@ -101,7 +104,7 @@ namespace routenplaner {
             const std::vector<Category>& seq,
             const GridIndex& grid,
             double d_start, double d_factor,
-            bool with_exploration = false) const;
+            bool with_exploration = false, bool incremental = false) const;
 
     private:
         const Graph& graph_;
@@ -112,9 +115,30 @@ namespace routenplaner {
         // Mehrquellen-Dijkstra mit Distanzschranke.
         // seeds: (Knoten, Anfangsdistanz). Der Lauf settled nur Knoten mit
         // Distanz <= cap (Abbruch sobald das PQ-Minimum cap ueberschreitet).
+        // stop_node != 0: zusaetzlicher Fruehabbruch, sobald dieser Knoten
+        // gesettled ist (fuer die letzte Phase = Ziel t).
         DijkstraState capped_multisource(
             const std::vector<std::pair<uint64_t, double>>& seeds,
-            double cap) const;
+            double cap, uint64_t stop_node = 0) const;
+
+        // Zwei Implementierungen der Verdopplung (Auswahl via sequenced_route).
+        SequencedRouteResult run_scratch(
+            uint64_t s, uint64_t t, const std::vector<Category>& seq,
+            const GridIndex& grid, double d_start, double d_factor,
+            bool with_exploration) const;
+        SequencedRouteResult run_incremental(
+            uint64_t s, uint64_t t, const std::vector<Category>& seq,
+            const GridIndex& grid, double d_start, double d_factor,
+            bool with_exploration) const;
+
+        // Gemeinsame Rekonstruktion (Segmente, gewaehlte Facilities, Suchbaeume)
+        // aus den fertigen Phasen-States.
+        void finalize_result(
+            SequencedRouteResult& result,
+            const std::vector<DijkstraState>& states,
+            const std::vector<std::unordered_set<uint64_t>>& cat_nodes,
+            const std::vector<std::unordered_map<uint64_t, const POI*>>& cat_poi,
+            uint64_t s, uint64_t t, bool with_exploration) const;
     };
 
 }

@@ -196,6 +196,7 @@ namespace routenplaner {
                 double d_start  = params.count("d_start")  ? std::stod(params["d_start"])  : 2000.0;
                 double d_factor = params.count("d_factor") ? std::stod(params["d_factor"]) : 2.0;
                 bool   explore  = params.count("explore") && params["explore"] == "1";
+                bool   incr     = params.count("incr")    && params["incr"]    == "1";
 
                 // seq = "key=value;key=value;..." -> Kategorien (Tag-Filter) in Reihenfolge
                 std::vector<Category> seq;
@@ -237,9 +238,9 @@ namespace routenplaner {
                           << " d_factor=" << d_factor << std::endl;
 
                 auto res = router.sequenced_route(from_lat, from_lng, to_lat, to_lng,
-                                                  seq, grid_idx_, d_start, d_factor, explore);
+                                                  seq, grid_idx_, d_start, d_factor, explore, incr);
 
-                std::cout << "[API] Sequenced "
+                std::cout << "[API] Sequenced (" << (incr ? "incremental" : "scratch") << ") "
                           << (res.found ? "found" : "not found")
                           << " in " << res.query_time_ms << " ms, "
                           << res.rounds_used << " rounds" << std::endl;
