@@ -132,8 +132,11 @@ namespace routenplaner {
                 response["success"] = result.found;
 
                 if (result.found) {
-                    response["distance_m"] = result.distance;
-                    response["distance_km"] = std::round(result.distance / 10.0) / 100.0;
+                    // Metrik = Reisezeit in Sekunden; Distanz nur zur Anzeige.
+                    response["time_s"]      = result.travel_time;
+                    response["time_min"]    = std::round(result.travel_time / 6.0) / 10.0;
+                    response["distance_m"]  = result.distance_m;
+                    response["distance_km"] = std::round(result.distance_m / 10.0) / 100.0;
 
                     // LineString
                     json coordinates = json::array();
@@ -146,7 +149,8 @@ namespace routenplaner {
                     geometry["coordinates"] = coordinates;
 
                     json properties;
-                    properties["distance_m"] = result.distance;
+                    properties["time_s"]     = result.travel_time;
+                    properties["distance_m"] = result.distance_m;
                     properties["node_count"] = result.node_path.size();
 
                     json route;
@@ -193,7 +197,8 @@ namespace routenplaner {
                 auto [from_lat, from_lng] = parse_coord(params["from"]);
                 auto [to_lat, to_lng]     = parse_coord(params["to"]);
 
-                double d_start  = params.count("d_start")  ? std::stod(params["d_start"])  : 2000.0;
+                // d_start = Start-Zeitschranke in Sekunden (Metrik = Reisezeit).
+                double d_start  = params.count("d_start")  ? std::stod(params["d_start"])  : 120.0;
                 double d_factor = params.count("d_factor") ? std::stod(params["d_factor"]) : 2.0;
                 bool   explore  = params.count("explore") && params["explore"] == "1";
                 bool   incr     = params.count("incr")    && params["incr"]    == "1";
@@ -251,6 +256,28 @@ namespace routenplaner {
                 response["rounds_used"]   = res.rounds_used;
                 response["query_time_ms"] = res.query_time_ms;
 
+                // Feingranulares Schritt-Profil (Timings je logischem Schritt).
+                auto stat_json = [](const TimingStat& s) {
+                    return json{
+                        {"count",    s.count},
+                        {"total_ms", s.total_ms},
+                        {"avg_ms",   s.avg_ms()},
+                        {"min_ms",   s.min_ms},
+                        {"max_ms",   s.max_ms}
+                    };
+                };
+                json steps;
+                steps["dijkstra"]          = stat_json(res.profile.dijkstra);
+                steps["bbox_query"]        = stat_json(res.profile.bbox_query);
+                steps["seeding"]           = stat_json(res.profile.seeding);
+                steps["reconstruction_ms"] = res.profile.reconstruction_ms;
+                steps["total_ms"]          = res.profile.total_ms;
+                // Tatsaechlich ausgefuehrte Dijkstra-Operationen (ueber alle Laeufe).
+                steps["dijkstra_pops"]        = res.profile.dijkstra_pops;
+                steps["dijkstra_relaxations"] = res.profile.dijkstra_relaxations;
+                steps["dijkstra_settled"]     = res.profile.dijkstra_settled;
+                response["steps"] = std::move(steps);
+
                 json rounds = json::array();
                 for (const auto& r : res.rounds) {
                     rounds.push_back({
@@ -265,8 +292,11 @@ namespace routenplaner {
                 response["rounds"] = std::move(rounds);
 
                 if (res.found) {
-                    response["total_distance_m"]  = res.total_time;
-                    response["total_distance_km"] = std::round(res.total_time / 10.0) / 100.0;
+                    // Metrik = Reisezeit in Sekunden; Distanz nur zur Anzeige.
+                    response["total_time_s"]     = res.total_time;
+                    response["total_time_min"]   = std::round(res.total_time / 6.0) / 10.0;
+                    response["total_distance_m"]  = res.total_distance_m;
+                    response["total_distance_km"] = std::round(res.total_distance_m / 10.0) / 100.0;
 
                     // Segmente als FeatureCollection (ein LineString je Abschnitt)
                     json fc;
@@ -279,8 +309,9 @@ namespace routenplaner {
                             coords.push_back({pt.lng, pt.lat});
 
                         json props;
-                        props["leg"]    = i;
-                        props["weight"] = seg.weight;
+                        props["leg"]        = i;
+                        props["weight"]     = seg.weight;       // Reisezeit (s)
+                        props["distance_m"] = seg.distance_m;   // Strecke (m)
                         if (seg.facility) {
                             json tags = json::object();
                             for (const auto& [k, v] : seg.facility->tags)

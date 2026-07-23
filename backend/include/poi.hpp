@@ -37,10 +37,10 @@ namespace routenplaner {
     };
 
     struct POI {
-        uint64_t id;
+        uint64_t id;                              // OSM-ID des POI (nur zur Anzeige)
         LatLng   coords;
         std::vector<std::pair<uint32_t, uint32_t>> tags;   // (key_id, value_id)
-        uint64_t nearest_node_id = 0;
+        NodeId   nearest_node_id = INVALID_NODE;  // gesnappter Graphknoten (dichter Index)
     };
 
     // Tag-Filter: ALLE (key,value)-Paare muessen am POI vorhanden sein (AND).

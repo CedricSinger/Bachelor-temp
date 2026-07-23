@@ -34,6 +34,98 @@ function escapeHtml(s) {
     ));
 }
 
+// Sekunden -> lesbare Dauer (nutzt die geteilte Funktion aus map.js, mit Fallback).
+function fmtDuration(seconds) {
+    if (typeof formatDuration === 'function') return formatDuration(seconds);
+    const s = Math.round(seconds || 0);
+    return s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min`;
+}
+
+const r2 = x => (Math.round((x || 0) * 100) / 100);
+
+// Detaillierte Timing-Aufschluesselung der letzten Sequenz-Anfrage rendern.
+// data.steps enthaelt aggregierte Schritte (count/avg/min/max/total) sowie die
+// einmaligen Werte reconstruction_ms und total_ms; data.rounds das Runden-Protokoll.
+function renderSeqProfile(data) {
+    const box = document.getElementById('seq-profile');
+    if (!box) return;
+    const st = data.steps;
+    if (!st) { box.innerHTML = ''; return; }
+
+    // Aggregierte Schritte: Zeile mit count/avg/min/max/total.
+    const aggRow = (label, s) => `
+        <tr>
+            <td>${label}</td>
+            <td class="num">${s.count}</td>
+            <td class="num">${r2(s.avg_ms)}</td>
+            <td class="num">${r2(s.min_ms)}</td>
+            <td class="num">${r2(s.max_ms)}</td>
+            <td class="num">${r2(s.total_ms)}</td>
+        </tr>`;
+
+    let html = `
+        <div class="prof-title">Laufzeit je Schritt (ms)</div>
+        <table class="prof-table">
+            <thead><tr>
+                <th>Schritt</th><th class="num">n</th><th class="num">Ø</th>
+                <th class="num">min</th><th class="num">max</th><th class="num">Σ</th>
+            </tr></thead>
+            <tbody>
+                ${aggRow('Dijkstra-Laufe', st.dijkstra)}
+                ${aggRow('Bounding-Box-Suche', st.bbox_query)}
+                ${aggRow('Seeding', st.seeding)}
+                <tr>
+                    <td>Rekonstruktion</td><td class="num">1</td>
+                    <td class="num">${r2(st.reconstruction_ms)}</td>
+                    <td class="num">–</td><td class="num">–</td>
+                    <td class="num">${r2(st.reconstruction_ms)}</td>
+                </tr>
+                <tr class="prof-total">
+                    <td>Gesamt (Anfrage)</td><td class="num">1</td>
+                    <td class="num">${r2(st.total_ms)}</td>
+                    <td class="num">–</td><td class="num">–</td>
+                    <td class="num">${r2(st.total_ms)}</td>
+                </tr>
+            </tbody>
+        </table>`;
+
+    // Tatsaechlich ausgefuehrte Dijkstra-Operationen (Diagnose: Menge der Arbeit).
+    const fmtInt = n => (n || 0).toLocaleString('de-DE');
+    if (st.dijkstra_pops != null) {
+        html += `
+            <div class="prof-ops">
+                Dijkstra-Operationen:
+                <b>${fmtInt(st.dijkstra_pops)}</b> pops ·
+                <b>${fmtInt(st.dijkstra_relaxations)}</b> relax ·
+                <b>${fmtInt(st.dijkstra_settled)}</b> settled
+            </div>`;
+    }
+
+    // Runden-Protokoll (nicht gemittelt: jede Runde ist ein eigener Schritt).
+    if (Array.isArray(data.rounds) && data.rounds.length) {
+        const rows = data.rounds.map((r, i) => `
+            <tr>
+                <td class="num">${i + 1}</td>
+                <td class="num">${Math.round(r.cap)}</td>
+                <td class="num">${Math.round(r.radius_m)}</td>
+                <td class="num">${r.reached ? '✓' : '–'}</td>
+                <td class="num">${r.settled}</td>
+                <td class="num">${r2(r.time_ms)}</td>
+            </tr>`).join('');
+        html += `
+            <div class="prof-title">Verdopplungsrunden</div>
+            <table class="prof-table">
+                <thead><tr>
+                    <th class="num">#</th><th class="num">cap (s)</th><th class="num">Radius (m)</th>
+                    <th class="num">Ziel</th><th class="num">settled</th><th class="num">ms</th>
+                </tr></thead>
+                <tbody>${rows}</tbody>
+            </table>`;
+    }
+
+    box.innerHTML = html;
+}
+
 // Tag -> Anzeigename
 function labelForTag(tag) {
     const preset = SEQ_PRESETS.find(p => p.tag.toLowerCase() === tag.toLowerCase());
@@ -90,6 +182,8 @@ function clearSequenced() {
     seqFacilityMarkers = [];
     seqExplorationData = null;
     document.getElementById('seq-status').textContent = '';
+    const prof = document.getElementById('seq-profile');
+    if (prof) prof.innerHTML = '';
 }
 
 // Setzt den optischen Zustand des Toggle-Buttons.
@@ -145,7 +239,7 @@ async function calculateSequencedRoute(explore = false) {
     lastSeqResolved = resolved;
 
     const seq     = resolved.map(r => r.tag).join(';');
-    const dStart  = parseFloat(document.getElementById('seq-dstart').value)  || 2000;
+    const dStart  = parseFloat(document.getElementById('seq-dstart').value)  || 120;
     const dFactor = parseFloat(document.getElementById('seq-dfactor').value) || 2;
     const mode    = document.getElementById('seq-mode').value;   // 'scratch' | 'incremental'
 
@@ -169,7 +263,8 @@ async function calculateSequencedRoute(explore = false) {
         // Runden-Details fuer Debugging in die Konsole
         if (data.rounds) {
             console.table(data.rounds.map(r => ({
-                cap_m: Math.round(r.cap),
+                cap_s: Math.round(r.cap),
+                radius_m: Math.round(r.radius_m),
                 reached: r.reached,
                 settled: r.settled,
                 time_ms: Math.round(r.time_ms * 100) / 100
@@ -178,6 +273,7 @@ async function calculateSequencedRoute(explore = false) {
 
         if (!data.success) {
             status.textContent = data.error || 'Keine Route gefunden.';
+            renderSeqProfile(data);   // Timings auch ohne Route anzeigen
             return;
         }
 
@@ -216,8 +312,12 @@ async function calculateSequencedRoute(explore = false) {
         }
 
         const ms = (data.query_time_ms != null) ? ` · ${Math.round(data.query_time_ms)} ms` : '';
+        const km = (data.total_distance_km != null) ? ` · ${data.total_distance_km} km` : '';
         status.textContent =
-            `[${mode}] Distanz: ${data.total_distance_km} km · Runden: ${data.rounds_used}${ms}`;
+            `[${mode}] Fahrzeit: ${fmtDuration(data.total_time_s)}${km} · Runden: ${data.rounds_used}${ms}`;
+
+        // Detaillierte Timing-Aufschluesselung unter dem Status.
+        renderSeqProfile(data);
 
         // Toggle-Zustand setzen; bei aktiver Anzeige Hinweis ergaenzen.
         setExploreButton(explore && !!seqExplorationData);

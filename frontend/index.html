@@ -30,7 +30,7 @@
             <!-- Informationen -->
             <div id="route-info" class="route-info hidden">
                 <span class="stat-value" id="distance-value">—</span>
-                <span class="stat-label">Distanz</span>
+                <span class="stat-label">Fahrzeit</span>
             </div>
 
             <div class="actions">
@@ -50,8 +50,8 @@
             <div class="field-row">
                 <label>D start</label>
                 <div class="input-unit">
-                    <input type="number" id="seq-dstart" value="2000" min="100" step="100" />
-                    <span class="unit">m</span>
+                    <input type="number" id="seq-dstart" value="120" min="10" step="10" />
+                    <span class="unit">s</span>
                 </div>
             </div>
             <div class="field-row">
@@ -73,6 +73,7 @@
                 <button id="btn-sequenced-explore" class="secondary">Dijkstra-Segmente anzeigen</button>
             </div>
             <div id="seq-status" class="poi-status"></div>
+            <div id="seq-profile" class="seq-profile"></div>
 
             <div class="divider"></div>
 

@@ -79,12 +79,25 @@ function updateInputs() {
     btnRoute.disabled = !(startMarker && endMarker);
 }
 
-function showRouteInfo(distKm) {
+// Sekunden -> "MM:SS min" bzw. "SS s"
+function formatDuration(seconds) {
+    const s = Math.round(seconds);
+    if (s < 60) return `${s} s`;
+    const m = Math.floor(s / 60);
+    const rest = s % 60;
+    return `${m}:${String(rest).padStart(2, '0')} min`;
+}
+
+function showRouteInfo(timeSeconds, distanceKm) {
     const info = document.getElementById('route-info');
     info.classList.remove('hidden');
-    document.getElementById('distance-value').textContent = distKm < 1
-        ? `${Math.round(distKm * 1000)} m`
-        : `${distKm.toFixed(2)} km`;
+    let txt = formatDuration(timeSeconds);
+    if (distanceKm != null) {
+        txt += distanceKm < 1
+            ? ` · ${Math.round(distanceKm * 1000)} m`
+            : ` · ${distanceKm.toFixed(2)} km`;
+    }
+    document.getElementById('distance-value').textContent = txt;
 }
 
 function hideRouteInfo() {

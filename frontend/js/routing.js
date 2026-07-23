@@ -73,7 +73,7 @@ async function calculateRoute() {
         clearRoute();
         routeLayer = L.geoJSON(data.route, { style: ROUTE_STYLE }).addTo(map);
         map.fitBounds(routeLayer.getBounds(), { padding: [60, 60] });
-        showRouteInfo(data.distance_km);
+        showRouteInfo(data.time_s, data.distance_km);
 
     } catch (err) {
         console.error(err);
