@@ -1,0 +1,69 @@
+# Nachweis: das System baut und läuft unter Ubuntu 26.04 (frische GitHub-VM, nur README-Schritte)
+name: ubuntu-26.04
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-test-run:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Abhängigkeiten (scripts/install_dependencies.sh)
+        run: bash scripts/install_dependencies.sh
+
+      - name: System
+        run: |
+          cat /etc/os-release | head -4
+          g++ --version | head -1
+          cmake --version | head -1
+
+      - name: Konfigurieren und bauen
+        run: |
+          cmake -S . -B build_rel
+          cmake --build build_rel -j"$(nproc)"
+
+      - name: Tests
+        run: ctest --test-dir build_rel --output-on-failure
+
+      # Ende-zu-Ende mit kleinem echten Extrakt (Bremen, ~20 MB)
+      - name: OSM-Extrakt aus Cache
+        id: pbf
+        uses: actions/cache@v4
+        with:
+          path: data/bremen-latest.osm.pbf
+          key: bremen-pbf-v1
+
+      - name: OSM-Extrakt laden
+        if: steps.pbf.outputs.cache-hit != 'true'
+        run: curl -fsSL -o data/bremen-latest.osm.pbf https://download.geofabrik.de/europe/germany/bremen-latest.osm.pbf
+
+      - name: preprocess und build_ch
+        run: |
+          build_rel/apps/preprocess/preprocess --osm data/bremen-latest.osm.pbf --out data/hb
+          build_rel/apps/preprocess/preprocess --osm data/bremen-latest.osm.pbf --out data/hb_classes --classes config/poi_classes.txt
+          build_rel/apps/build_ch/build_ch --data data/hb_classes.srd --out data/hb_classes.ch
+
+      - name: bench
+        run: |
+          build_rel/apps/bench/bench --data data/hb.srd --info
+          build_rel/apps/bench/bench --data data/hb.srd --generate 20 --min-km 5 --max-km 15 --seed 42 --gen-out q.csv
+          build_rel/apps/bench/bench --data data/hb.srd --queries q.csv --seq "amenity=fuel;amenity=atm" --route naive,iterative --warmup 1
+          build_rel/apps/bench/bench --data data/hb_classes.srd --ch data/hb_classes.ch --queries q.csv --seq "gas_station;atm" --route iterative,ch-iterative --warmup 1
+
+      - name: Server und Frontend
+        run: |
+          build_rel/apps/server/server --data data/hb_classes.srd --ch data/hb_classes.ch --web frontend --port 8080 &
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8080/api/info >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/api/info
+          echo
+          curl -fsS http://127.0.0.1:8080/ | grep -qi "<html"
+          curl -fsS -X POST http://127.0.0.1:8080/api/route -H 'Content-Type: application/json' \
+            -d '{"start":[53.0758,8.8072],"target":[53.1100,8.8800],"stops":[{"id":"a","filter":"amenity=fuel"},{"id":"b","filter":"amenity=atm"}],"rules":"chain","method":"iterative"}' \
+            -o route.json
+          python3 -c "import json; r = json.load(open('route.json')); print({k: r.get(k) for k in ('ok', 'found', 'time_s', 'length_km', 'errors')}); assert r['ok'] and r['found']"
+          kill %1

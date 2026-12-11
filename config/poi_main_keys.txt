@@ -1,0 +1,25 @@
+# Haupt-Keys fuer `preprocess` (Entscheidung 02.12., docs/03 Teil O).
+#
+# Ein Haupt-Key bildet selbst eine Kategorie (Tankstelle, Supermarkt, ...). Verwendet fuer:
+#  - Regel (c): Ein Knoten mit einem ausgeschlossenen Tag (poi_exclude.txt) bleibt nur POI,
+#    wenn er zusaetzlich einen Haupt-Key traegt (z. B. Baum + tourism=attraction).
+#    Sonst wird er komplett verworfen; Neben-Tags wie leaf_type oder lamp_mount bleiben
+#    nicht als eigener POI uebrig.
+#  - Flaechen-POIs (K1): Ein geschlossener Weg wird nur dann POI (Punkt = Schwerpunkt),
+#    wenn er einen Haupt-Key traegt. Gebaeude (building=*) oder Landnutzung allein nicht.
+# Eine Zeile je Key, '#' leitet Kommentare ein. Aenderungen erfordern eine neue Vorverarbeitung.
+amenity
+shop
+tourism
+leisure
+office
+craft
+healthcare
+historic
+emergency
+public_transport
+railway
+aeroway
+sport
+man_made
+power

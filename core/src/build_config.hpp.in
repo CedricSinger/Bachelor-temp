@@ -1,0 +1,8 @@
+// Von CMake erzeugt (core/src/build_config.hpp.in). Nicht von Hand bearbeiten.
+#pragma once
+
+#define SR_CFG_PROJECT_VERSION "@PROJECT_VERSION@"
+#define SR_CFG_BUILD_TYPE      "@CMAKE_BUILD_TYPE@"
+#define SR_CFG_COMPILER        "@CMAKE_CXX_COMPILER_ID@ @CMAKE_CXX_COMPILER_VERSION@"
+#define SR_CFG_FLAGS           "@SR_EFFECTIVE_FLAGS@"
+#define SR_CFG_GIT_REV         "@SR_GIT_REV@"

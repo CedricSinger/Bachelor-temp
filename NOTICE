@@ -1,0 +1,8 @@
+Routenplaner für Sequenced Route Queries
+Copyright 2026 Routenplaner Contributors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party code fetched at build time (not part of this repository):
+  libosmium  (Boost Software License 1.0)
+  protozero  (BSD 2-Clause)

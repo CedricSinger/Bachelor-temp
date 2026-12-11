@@ -1,10 +1,12 @@
 <!DOCTYPE html>
+<!-- Frontend: links Panel, rechts Karte -->
 <html lang="de">
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>Routenplaner</title>
 
+        <!-- Leaflet -->
         <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
         <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 
@@ -15,24 +17,40 @@
         <div id="panel">
             <h1>Routenplaner</h1>
 
-            <!-- Start und Ende -->
+            <!-- Start und Ziel -->
             <div class="waypoint-row">
                 <span class="marker-dot start-dot"></span>
-                <input type="text" id="input-start" placeholder="Start" />
+                <input type="text" id="input-start" placeholder="Start (Adresse oder lat, lon)" />
                 <button id="btn-place-start" class="btn-icon" title="Auf Karte setzen">⚲</button>
             </div>
             <div class="waypoint-row">
                 <span class="marker-dot end-dot"></span>
-                <input type="text" id="input-end" placeholder="Ziel" />
+                <input type="text" id="input-end" placeholder="Ziel (Adresse oder lat, lon)" />
                 <button id="btn-place-end" class="btn-icon" title="Auf Karte setzen">⚲</button>
             </div>
 
-            <!-- Informationen -->
-            <div id="route-info" class="route-info hidden">
-                <span class="stat-value" id="distance-value">—</span>
-                <span class="stat-label">Fahrzeit</span>
+            <!-- Optimierungsziel -->
+            <div class="field-row">
+                <label>Optimieren</label>
+                <select id="route-metric">
+                    <option value="time">schnellste Route (Fahrzeit)</option>
+                    <option value="distance">kürzeste Route (Strecke)</option>
+                </select>
             </div>
 
+            <!-- Ergebnis der Route -->
+            <div id="route-info" class="route-info hidden">
+                <div class="stat-row">
+                    <span class="stat-value" id="time-value">—</span>
+                    <span class="stat-label">Fahrzeit</span>
+                </div>
+                <div class="stat-row" id="km-row">
+                    <span class="stat-value" id="km-value">—</span>
+                    <span class="stat-label">Strecke</span>
+                </div>
+            </div>
+
+            <!-- Route berechnen, zurücksetzen -->
             <div class="actions">
                 <button id="btn-route" disabled>Route berechnen</button>
                 <button id="btn-clear" class="secondary">Zurücksetzen</button>
@@ -40,58 +58,68 @@
 
             <div class="divider"></div>
 
-            <!-- Sequenzierte Route (iterative Verdopplung) -->
-            <div class="section-title">Sequenzierte Route</div>
+            <!-- Route mit Zwischenstopps -->
+
+            <div class="section-title">Route mit Zwischenstopps</div>
+            <div class="hint">Stopps in Listenreihenfolge oder in der besten Reihenfolge. Kategorie wählen oder ein Tag eingeben,
+                z.&nbsp;B. <code>amenity=fuel</code> oder <code>shop</code> (jeder Wert)</div>
             <div id="seq-list"></div>
             <datalist id="seq-presets"></datalist>
             <div class="actions">
-                <button id="btn-seq-add" class="secondary">+ Kategorie</button>
+                <button id="btn-seq-add" class="secondary">+ Stopp</button>
             </div>
             <div class="field-row">
-                <label>D start</label>
-                <div class="input-unit">
-                    <input type="number" id="seq-dstart" value="120" min="10" step="10" />
-                    <span class="unit">s</span>
-                </div>
-            </div>
-            <div class="field-row">
-                <label>Faktor</label>
-                <input type="number" id="seq-dfactor" value="2" min="1.1" step="0.1" />
-            </div>
-            <div class="field-row">
-                <label>Modus</label>
-                <select id="seq-mode">
-                    <option value="scratch">from scratch</option>
-                    <option value="incremental">inkrementell</option>
+                <label>Reihenfolge</label>
+                <select id="seq-order" title="optimieren: alle Reihenfolgen werden gerechnet (m! bei m Stopps)">
+                    <option value="chain">wie in der Liste</option>
+                    <option value="free">optimieren (alle Reihenfolgen)</option>
                 </select>
             </div>
+            <div class="field-row">
+                <label>Verfahren</label>
+                <select id="seq-method">
+                    <option value="iterative">iterative (Verdopplung)</option>
+                    <option value="naive">naive</option>
+                    <option value="ch-iterative">CH + iterative</option>
+                    <option value="ch-naive">CH + naive</option>
+                </select>
+            </div>
+            <div class="field-row">
+                <label>Strategie</label>
+                <select id="seq-strategy" title="nur bei optimierter Reihenfolge: wie die Reihenfolgen durchsucht werden">
+                    <option value="enum">jede Reihenfolge einzeln (Vorlage)</option>
+                    <option value="bound">einzeln + beste als Schranke</option>
+                    <option value="prefix">gemeinsame Anfänge teilen</option>
+                    <option value="subset">Teilmengen (eine Suche)</option>
+                </select>
+            </div>
+            <div class="field-row">
+                <label>D′ Start</label>
+                <div class="input-unit">
+                    <input type="number" id="seq-dstart" value="600" min="1" step="10" />
+                    <span class="unit" id="seq-dstart-unit">s</span>
+                </div>
+            </div>
             <div class="actions">
-                <button id="btn-sequenced">Sequenz-Route</button>
+                <button id="btn-sequenced">Route mit Stopps</button>
                 <button id="btn-clear-sequenced" class="secondary">Entfernen</button>
             </div>
-            <div class="actions">
-                <button id="btn-sequenced-explore" class="secondary">Dijkstra-Segmente anzeigen</button>
-            </div>
+            <!-- Statuszeile und Messwert-Tabelle -->
             <div id="seq-status" class="poi-status"></div>
             <div id="seq-profile" class="seq-profile"></div>
 
             <div class="divider"></div>
 
-            <!-- POI-Suche -->
+            <!-- POIs einer Kategorie anzeigen -->
             <div class="section-title">POIs anzeigen</div>
-
             <div class="field-row">
-                <label>Key</label>
-                <input type="text" id="poi-key" placeholder="z.B. amenity, shop,..." />
-            </div>
-            <div class="field-row">
-                <label>Wert</label>
-                <input type="text" id="poi-value" placeholder="z.B. restaurant, bakery,..." />
+                <label>Filter</label>
+                <input type="text" id="poi-filter" placeholder="z.B. amenity=fuel" />
             </div>
             <div class="field-row">
                 <label>Radius</label>
                 <div class="input-unit">
-                    <input type="number" id="poi-radius" value="1000" min="100" max="50000" step="100" />
+                    <input type="number" id="poi-radius" value="2000" min="100" max="50000" step="100" />
                     <span class="unit">m</span>
                 </div>
             </div>
@@ -103,7 +131,6 @@
                     <option value="end">Zielpunkt</option>
                 </select>
             </div>
-
             <div class="actions">
                 <button id="btn-load-pois">Anzeigen</button>
                 <button id="btn-clear-pois" class="secondary">Entfernen</button>
@@ -111,44 +138,18 @@
             <div id="poi-status" class="poi-status"></div>
 
             <div class="divider"></div>
-            <div class="section-title">Index-Benchmark</div>
-            <div class="field-row">
-                <label>Key</label>
-                <input type="text" id="bench-key" placeholder="leer = alle" />
-            </div>
-            <div class="field-row">
-                <label>Wert</label>
-                <input type="text" id="bench-value" placeholder="z.B. restaurant" />
-            </div>
-            <div class="field-row">
-                <label>Abfragen</label>
-                <input type="number" id="bench-n" value="50" min="10" max="500" step="10" />
-            </div>
-            <div class="field-row">
-                <label>Radius</label>
-                <div class="input-unit">
-                    <input type="number" id="bench-radius" value="1000" min="100" max="50000" step="100" />
-                    <span class="unit">m</span>
-                </div>
-            </div>
-            <div class="actions">
-                <button id="btn-place-bench" class="secondary">Punkt wählen</button>
-                <button onclick="benchPreset('urban')" class="secondary">Stuttgart</button>
-                <button onclick="benchPreset('rural')" class="secondary">Schwarzwald</button>
-            </div>
-            <div class="actions">
-                <button onclick="runBenchmark()">Test starten</button>
-            </div>
-            <div id="bench-status" class="poi-status"></div>
-            <div id="bench-results"></div>
+            <!-- Datensatz-Zeile -->
+            <div id="dataset-info" class="hint"></div>
         </div>
 
+        <!-- Kartenbereich -->
         <div id="map"></div>
 
+        <!-- Skripte (Reihenfolge wichtig) -->
+        <script src="/js/api.js"></script>
         <script src="/js/map.js"></script>
         <script src="/js/routing.js"></script>
         <script src="/js/sequenced.js"></script>
         <script src="/js/pois.js"></script>
-        <script src="/js/benchmark.js"></script>
     </body>
 </html>

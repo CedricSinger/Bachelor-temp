@@ -1,0 +1,15 @@
+# POI-Ausschlussliste fuer `preprocess` (siehe docs/03_Basis_Klaerungen_und_Plan.md, F.5).
+#
+# Eine Regel pro Zeile, '#' leitet Kommentare ein, Leerzeilen werden ignoriert.
+#   key          -> alle Tags mit diesem Key werden entfernt (jeder Wert)
+#   key=value    -> nur genau dieses Paar wird entfernt
+# Entfernt werden Tags, nicht Knoten: Bleibt nach dem Entfernen kein Tag uebrig,
+# ist der Knoten kein POI. Aenderungen erfordern eine neue Vorverarbeitung.
+
+# Ganzer Key ausgeschlossen (jeder Wert):
+natural
+
+# Nur ein bestimmtes key=value-Paar ausgeschlossen:
+highway=street_lamp
+emergency=fire_hydrant
+power=pole

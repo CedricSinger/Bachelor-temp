@@ -1,0 +1,4 @@
+# Zeilenenden im Repo immer LF; Shell-Skripte auch im Arbeitsbaum (laufen sonst unter Linux nicht)
+* text=auto
+*.sh text eol=lf
+*.yml text eol=lf

@@ -1,0 +1,31 @@
+# POI-Klassen fuer die CH-Variante (Vorlage Eisner & Funke 2012, Tabelle 1).
+#
+# Eine Klasse pro Zeile:   name: Tag-Filter
+# '#' leitet Kommentare ein, Leerzeilen werden ignoriert. Der Filter hat dieselbe Syntax
+# wie die Stopps einer Anfrage: genau ein Tag, key=value oder key (jeder Wert).
+# Hoechstens 64 Klassen.
+#
+# Benutzt von:
+#   preprocess --classes DATEI   laedt nur POIs, die mindestens eine Klasse erfuellen
+#   build_ch   --classes DATEI   berechnet je Klasse den Abwaertsgraphen (ein Bit je Kante)
+# Aenderungen erfordern build_ch neu (und preprocess, wenn mit --classes erzeugt).
+#
+# Die Vorlage nennt nur die Klassennamen, keine Tags; die Zuordnung ist unsere Wahl.
+
+parking: amenity=parking
+restaurant: amenity=restaurant
+post_box: amenity=post_box
+supermarket: shop=supermarket
+bakery: shop=bakery
+bank: amenity=bank
+pharmacy: amenity=pharmacy
+gas_station: amenity=fuel
+vending_machine: amenity=vending_machine
+pub: amenity=pub
+post_office: amenity=post_office
+atm: amenity=atm
+taxi: amenity=taxi
+university: amenity=university
+car_sharing: amenity=car_sharing
+airport: aeroway=aerodrome
+gambling_hall: amenity=gambling

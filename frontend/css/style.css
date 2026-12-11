@@ -31,7 +31,7 @@ body {
     backdrop-filter: blur(12px);
     border-radius: 12px;
     padding: 20px 20px;
-    width: 320px;
+    width: 380px;
     max-height: calc(100vh - 32px);
     overflow-y: auto;
     box-shadow:
@@ -93,11 +93,20 @@ body {
     padding: 10px 14px;
     margin-bottom: 12px;
     display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.route-info.hidden { display: none; }
+
+/* Fahrzeit oben, Strecke darunter */
+.stat-row {
+    display: flex;
     align-items: baseline;
     gap: 8px;
 }
 
-.route-info.hidden { display: none; }
+.stat-row[hidden] { display: none; }
 
 .stat-value {
     font-size: 20px;
@@ -426,3 +435,24 @@ button.secondary.active:hover { background: #1d4ed8; }
         padding: 16px 20px calc(16px + env(safe-area-inset-bottom));
     }
 }
+
+/* Hinweise, POI-Tags, Stoppnummer */
+.hint {
+    font-size: 12px;
+    color: #64748b;
+    line-height: 1.4;
+    margin: 4px 0 8px;
+}
+.hint code {
+    font-size: 11px;
+    background: #f1f5f9;
+    padding: 1px 4px;
+    border-radius: 3px;
+}
+.poi-popup-tags {
+    font-size: 12px;
+    margin-top: 6px;
+    max-height: 180px;
+    overflow-y: auto;
+}
+.seq-index { color: white; }

@@ -1,27 +1,32 @@
-# Build
-build/
-build_new/
-cmake-build-*/
+# Build (nur Ordner auf oberster Ebene, sonst fiele apps/build_ch/ mit raus)
+/build/
+/build_*/
+/cmake-build-*/
 compile_commands.json
 
 # Portable bundle
-dist/
+/dist/
 
-# Data
-data/*.osm.pbf
-data/*.osm
-poi_stats.txt
+# Daten: OSM-Extrakte und alles, was preprocess / build_ch daraus erzeugt
+data/*
+!data/.gitkeep
 
-# Testergebnisse / generierte Reports
-comparison_report.html
-bench_local.json
-bench_local.html
-tag_histogram*.html
-tag_histogram*.txt
-poi_histogram.html
+# Messläufe gehören nach ../messungen (Fallback, falls doch hier einer landet)
+/messungen/
 
-# IDE
+# Ad-hoc-Ausgaben im Projektordner (z. B. bench --json out.json, --gen-out queries.csv)
+/*.json
+/*.csv
+*.log
+
+# Python
+__pycache__/
+.venv/
+
+# IDE / Werkzeuge
 .vscode/
+.idea/
+.claude/
 *~
 
 # OS
