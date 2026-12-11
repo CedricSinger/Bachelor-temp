@@ -113,6 +113,9 @@ namespace sr::sys {
         while (in >> key) {
             if (key == "VmRSS:" && in >> kb >> unit) r.working_set = kb * 1024;
             else if (key == "VmHWM:" && in >> kb >> unit) r.peak_working_set = kb * 1024;
+            // VmData: private Daten (Heap, anonyme Mappings) ~ Commit/Private Bytes unter Windows;
+            // eine Spitze dafür gibt es unter Linux nicht, peak_commit bleibt 0
+            else if (key == "VmData:" && in >> kb >> unit) r.commit = kb * 1024;
             else in.ignore(4096, '\n');
         }
 #endif
@@ -122,7 +125,7 @@ namespace sr::sys {
     std::string memory_summary() {
         Memory m = memory();
         return "working " + mb(m.working_set) + " (peak " + mb(m.peak_working_set) + "), commit " +
-               mb(m.commit) + " (peak " + mb(m.peak_commit) + ")";
+               mb(m.commit) + (m.peak_commit ? " (peak " + mb(m.peak_commit) + ")" : "");
     }
 
     std::string pin_to_core(unsigned core) {

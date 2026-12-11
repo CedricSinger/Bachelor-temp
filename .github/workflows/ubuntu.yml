@@ -27,8 +27,15 @@ jobs:
           cmake -S . -B build_rel
           cmake --build build_rel -j"$(nproc)"
 
+      # Fehlgeschlagene Checks zusätzlich als Annotation (ohne Login über die API lesbar)
       - name: Tests
-        run: ctest --test-dir build_rel --output-on-failure
+        run: |
+          if ! ctest --test-dir build_rel --output-on-failure > ctest.log 2>&1; then
+            cat ctest.log
+            grep -E "FAILED |\[FAIL\]" ctest.log | head -20 | sed 's/^ */::error::/'
+            exit 1
+          fi
+          cat ctest.log
 
       # Ende-zu-Ende mit kleinem echten Extrakt (Bremen, ~20 MB)
       - name: OSM-Extrakt aus Cache
