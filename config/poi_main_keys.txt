@@ -1,4 +1,4 @@
-# Haupt-Keys fuer `preprocess` (Entscheidung 02.12., docs/03 Teil O).
+# Haupt-Keys fuer `preprocess`.
 #
 # Ein Haupt-Key bildet selbst eine Kategorie (Tankstelle, Supermarkt, ...). Verwendet fuer:
 #  - Regel (c): Ein Knoten mit einem ausgeschlossenen Tag (poi_exclude.txt) bleibt nur POI,
