@@ -24,7 +24,11 @@ EF = {  # Tabelle 2: (Zeit-Mittel ms, sd ms, Pops)
     "nonlocal": {"naive": (26855, 1043, 71.36e6), "iterative": (21365, 4206, 57.67e6),
                  "ch-naive": (1565, 52, 2.012e6), "ch-iterative": (1259, 249, 1.637e6)},
 }
-EF_T3 = {"ch-naive": (898, 1152), "ch-iterative": (31, 35)}          # Tabelle 3: Spannen
+EF_T3 = {  # Tabelle 3: je Permutation (ch-naive ms, sd, ch-iterative ms, sd)
+    ("atm", "post_box", "bank"): (1031, 16, 33, 22), ("atm", "bank", "post_box"): (898, 17, 31, 21),
+    ("post_box", "atm", "bank"): (1097, 19, 34, 23), ("post_box", "bank", "atm"): (1152, 23, 34, 22),
+    ("bank", "atm", "post_box"): (957, 18, 32, 21), ("bank", "post_box", "atm"): (1143, 20, 35, 23),
+}
 EF_T4 = {"ch-naive": [491, 1177, 1769, 2279, 2636, 2981],             # Tabelle 4
          "ch-iterative": [19, 37, 52, 65, 75, 85]}
 
@@ -127,8 +131,8 @@ def table_fixed(full: Path, out: Path, extra: Path | None):
     nq = lambda e: load(full, e)["queries"]["count"]
     body = r"""\begin{table}[htbp]
   \centering
-  \caption{Fixed order with the class vector $\seqvec = (\text{atm}, \text{gas station}, \text{post box},
-    \text{supermarket})$: mean query time (standard deviation) and PQ pops, compared with
+  \caption{Fixed order with the class vector $\seqvec$ = (atm, gas station, post box,
+    supermarket): mean query time (standard deviation) and PQ pops, compared with
     \textcite[Table~2]{EisnerFunke2012} (E\&F). """ + \
         f"{nq('E1_full_local')} local / {nq('E1_full_nonlocal')} non-local queries; " + \
         f"\\verfahren{{naive}} and non-local \\verfahren{{iterative}} on the first {nq('E1_full_local_naive')} of them." + r"""}
@@ -167,7 +171,7 @@ def table_fixed(full: Path, out: Path, extra: Path | None):
             rows.append("    \\midrule")
     body = r"""\begin{table}[htbp]
   \centering
-  \caption{Values of \cref{tab:eval_fest} normalised to the graph size (uncompressed graph,
+  \caption{Values of \cref{tab:eval_fest} normalized to the graph size (uncompressed graph,
     \num{34.3} million nodes, against \num{15.0} million in E\&F): PQ pops per graph node,
     time per pop and speed-up over \verfahren{naive}.}
   \label{tab:eval_fest_normiert}
@@ -200,8 +204,12 @@ def table_permutations(full: Path, out: Path):
     rows = []
     for perm, j in res:
         a, b = method(j, "ch-naive"), method(j, "ch-iterative")
+        ef = EF_T3[tuple(perm)]
         rows.append("    (" + ", ".join(CLASS_TEX[c] for c in perm) + ") & " +
-                    f"{mean_sd(a['time_ms'])} & {mio(a['pops']['mean'])} & {mean_sd(b['time_ms'])} & {mio(b['pops']['mean'])} \\\\")
+                    f"{mean_sd(a['time_ms'])} & {mio(a['pops']['mean'])} & {n(ef[0])} ({n(ef[1])}) & "
+                    f"{mean_sd(b['time_ms'])} & {mio(b['pops']['mean'])} & {n(ef[2])} ({n(ef[3])}) \\\\")
+    efn = [v[0] for v in EF_T3.values()]
+    efi = [v[2] for v in EF_T3.values()]
     tn = [method(j, "ch-naive")["time_ms"]["mean"] for _, j in res]
     ti = [method(j, "ch-iterative")["time_ms"]["mean"] for _, j in res]
     body = r"""\begin{table}[htbp]
@@ -209,27 +217,25 @@ def table_permutations(full: Path, out: Path):
   \caption{Influence of the class order: all permutations of (atm, post box, bank), """ + \
         f"{res[0][1]['queries']['count']} local queries, uncompressed graph. Class sizes: " + \
         ", ".join(f"{CLASS_TEX[c]} \\num{{{s}}}" for c, s in sorted(sizes.items(), key=lambda x: x[1])) + \
-        r""" nodes. Mean time [ms] (standard deviation) and PQ pops [$10^6$]; cf.\ \textcite[Table~3]{EisnerFunke2012}.}
+        r""" nodes. Mean time [ms] (standard deviation) and PQ pops [$10^6$]; E\&F: times from
+    \textcite[Table~3]{EisnerFunke2012}, class sizes there atm \num{4201}, bank \num{18425}, post box \num{40857}.}
   \label{tab:eval_reihenfolge}
   \small
-  \begin{tabular}{lrrrr}
+  \begin{tabular}{lrrrrrr}
     \toprule
-    & \multicolumn{2}{c}{\verfahren{ch-naive}} & \multicolumn{2}{c}{\verfahren{ch-iterative}} \\
-    \cmidrule(lr){2-3}\cmidrule(lr){4-5}
-    class vector & {time} & {pops} & {time} & {pops} \\
+    & \multicolumn{3}{c}{\verfahren{ch-naive}} & \multicolumn{3}{c}{\verfahren{ch-iterative}} \\
+    \cmidrule(lr){2-4}\cmidrule(lr){5-7}
+    class vector & {time} & {pops} & {E\&F} & {time} & {pops} & {E\&F} \\
     \midrule
 """ + "\n".join(rows) + r"""
     \midrule
-    slowest / fastest & \multicolumn{2}{c}{""" + n(max(tn) / min(tn), 2) + r"""} & \multicolumn{2}{c}{""" + n(max(ti) / min(ti), 2) + r"""} \\
-    E\&F (range over the permutations) & \multicolumn{2}{c}{""" + f"{n(EF_T3['ch-naive'][0])}--{n(EF_T3['ch-naive'][1])}" + \
-        r"""} & \multicolumn{2}{c}{""" + f"{n(EF_T3['ch-iterative'][0])}--{n(EF_T3['ch-iterative'][1])}" + r"""} \\
-    E\&F slowest / fastest & \multicolumn{2}{c}{""" + n(EF_T3['ch-naive'][1] / EF_T3['ch-naive'][0], 2) + \
-        r"""} & \multicolumn{2}{c}{""" + n(EF_T3['ch-iterative'][1] / EF_T3['ch-iterative'][0], 2) + r"""} \\
+    slowest / fastest & \multicolumn{2}{c}{""" + n(max(tn) / min(tn), 2) + r"""} & """ + n(max(efn) / min(efn), 2) + \
+        r""" & \multicolumn{2}{c}{""" + n(max(ti) / min(ti), 2) + r"""} & """ + n(max(efi) / min(efi), 2) + r""" \\
     \bottomrule
   \end{tabular}
 \end{table}
 """
-    write(out, "eval_reihenfolge.tex", body, f"{full}/E2_full_*/summary.json; E&F Table 3 (only ranges given)")
+    write(out, "eval_reihenfolge.tex", body, f"{full}/E2_full_*/summary.json; E&F Table 3")
 
 
 # ---------------------------------------------------------------------------------------
@@ -247,16 +253,17 @@ def table_numstops(full: Path, out: Path):
             rows.append("    \\midrule")
     body = r"""\begin{table}[htbp]
   \centering
-  \caption{Influence of the number of stops $|\seqvec|$: mean time [ms] and PQ pops, """ + \
+  \caption{Influence of the number of stops $l$: mean time [ms] and PQ pops, """ + \
         f"{js[0]['queries']['count']}" + r""" local queries, uncompressed graph, compared with
-    \textcite[Table~4]{EisnerFunke2012} (worst-case order, classes not given there). The class
-    vector of length $k$ consists of the first $k$ classes of (""" + \
+    \textcite[Table~4]{EisnerFunke2012}, with the classes parking~65282, restaurant~53073, post box~40857,
+    supermarket~21411, bakery~18527, bank~18425 POIs there. Our class
+    vector of length $l$ consists of the first $l$ classes of (""" + \
         ", ".join(f"{CLASS_TEX[c]}~{s}" for c, s in zip(seq, sizes)) + r""" nodes).}
   \label{tab:eval_anzahl}
   \small
   \begin{tabular}{lrrrrrr}
     \toprule
-    $|\seqvec|$ & {1} & {2} & {3} & {4} & {5} & {6} \\
+    $l$ & {1} & {2} & {3} & {4} & {5} & {6} \\
     \midrule
 """ + "\n".join(rows) + r"""
     \bottomrule
@@ -272,8 +279,8 @@ def table_numstops(full: Path, out: Path):
     body = r"""\begin{figure}[htbp]
   \centering
   \begin{tikzpicture}
-    \begin{semilogyaxis}[width=0.8\textwidth, height=6cm, xlabel={number of stops $|\seqvec|$},
-        ylabel={mean query time [ms]}, xtick={1,...,6}, legend style={at={(0.5,-0.22)}, anchor=north, legend columns=2},
+    \begin{semilogyaxis}[width=0.8\textwidth, height=6cm, xlabel={number of stops $l$},
+        ylabel={mean query time [ms]}, xtick={1,...,6}, legend style={at={(0.5,-0.3)}, anchor=north, legend columns=2},
         legend cell align=left, grid=major]
       \addplot[mark=*, thick] coordinates {""" + coords(ours["ch-naive"]) + r"""};
       \addlegendentry{\verfahren{ch-naive}}
@@ -336,7 +343,7 @@ def table_free(full: Path, out: Path):
   \setlength{\tabcolsep}{4pt}
   \begin{tabular}{rr""" + "r" * len(FREE_METHODS) + r"""r}
     \toprule
-    $m$ & {orders} & """ + " & ".join(f"{{{lbl}}}" for _, lbl in FREE_METHODS) + r""" & {states} \\
+    $l$ & {orders} & """ + " & ".join(f"{{{lbl}}}" for _, lbl in FREE_METHODS) + r""" & {states} \\
     \midrule
 """ + "\n".join(rows) + r"""
     \bottomrule
@@ -354,7 +361,7 @@ def table_free(full: Path, out: Path):
     body = r"""\begin{figure}[htbp]
   \centering
   \begin{tikzpicture}
-    \begin{semilogyaxis}[width=0.8\textwidth, height=7cm, xlabel={number of stops $m$ (free order)},
+    \begin{semilogyaxis}[width=0.8\textwidth, height=7cm, xlabel={number of stops $l$ (free order)},
         ylabel={median query time [ms]}, xtick={3,...,8}, legend style={at={(0.5,-0.22)}, anchor=north, legend columns=2},
         legend cell align=left, grid=major]
 """ + "\n".join(plots) + r"""
@@ -646,7 +653,7 @@ def appendix_free(d: Path, out: Path, names, label, caption, fname):
 def appendix(full: Path, rules: Path, out: Path):
     appendix_queries(full, out)
     appendix_fixed(full, out)
-    appendix_free(full, out, [(f"E4_comp_free{m}", f"$m = {m}$") for m in range(3, 9)], "tab:anh_frei",
+    appendix_free(full, out, [(f"E4_comp_free{m}", f"$l = {m}$") for m in range(3, 9)], "tab:anh_frei",
                   r"Distribution of the query times for \cref{tab:eval_frei} (free order, compressed graph).",
                   "anh_frei.tex")
     appendix_free(rules, out, [("E6_comp_rules_free", "none (free)"), ("E6_comp_rules_chain3", "$s_1 < s_2 < s_3$"),
